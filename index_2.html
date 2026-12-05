@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><title>PERSPECTIVA Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0f1115;--card:#1a1f29;--acc:#7c9cff;--text:#e8ecf1}
+body{margin:0;font-family:Inter,system-ui;background:var(--bg);color:var(--text)}
+header{padding:16px;background:#121621;position:sticky;top:0;border-bottom:1px solid #222}
+h1{margin:0;font-size:20px;color:var(--acc)}
+.container{padding:16px;max-width:900px;margin:auto}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+input,select,button{padding:10px;border-radius:10px;border:1px solid #333;background:#0f131c;color:var(--text);font-size:14px}
+button{background:var(--acc);color:#000;border:none;font-weight:600;cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.badge{display:inline-block;padding:4px 8px;border-radius:8px;background:#2a3347;font-size:12px;margin-right:6px}
+.rule{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a3347}
+.rule:last-child{border:none}
+.muted{opacity:.5}
+</style>
+</head>
+<body>
+<header><h1>🛡️ PERSPECTIVA ANTI-SPAM</h1></header>
+<div class="container">
+  <div class="card">
+    <h3>Главная</h3>
+    <div id="stats">Загрузка...</div>
+  </div>
+
+  <div class="card">
+    <h3>Фильтры — автомут за ссылки активен</h3>
+    <div class="grid">
+      <input id="newWord" placeholder="слово или фраза">
+      <select id="newAction">
+        <option value="delete_warn">Удалить + предупреждение</option>
+        <option value="delete_mute_warn" selected>Удалить + мут 15м</option>
+        <option value="delete_ban">Удалить + бан</option>
+      </select>
+    </div>
+    <button onclick="addRule()" style="margin-top:10px;width:100%">Добавить правило</button>
+    <div id="rules" style="margin-top:16px"></div>
+  </div>
+
+  <div class="card">
+    <h3>Нарушения</h3>
+    <div id="violations"></div>
+  </div>
+
+  <div class="card">
+    <h3>Наказания</h3>
+    <p>Ссылки = <span class="badge">автомут 15 мин</span> <span class="badge">удаление</span> <span class="badge">лог</span></p>
+    <p>Спам-слова = <span class="badge">предупреждение</span></p>
+  </div>
+</div>
+
+<script>
+const API = location.origin;
+Telegram.WebApp.ready(); Telegram.WebApp.expand();
+
+async function loadStats(){
+  const s = await fetch(API+'/api/stats').then(r=>r.json());
+  document.getElementById('stats').innerHTML = `Всего нарушений: <b>${s.total}</b><br>` + s.by_rule.map(x=>`${x.rule}: ${x.c}`).join(' • ');
+}
+async function loadRules(){
+  const rules = await fetch(API+'/api/rules').then(r=>r.json());
+  document.getElementById('rules').innerHTML = rules.map(r=>`
+    <div class="rule ${r.active? '':'muted'}">
+      <div><b>${r.pattern}</b> <span class="badge">${r.type}</span> <span class="badge">${r.action}</span></div>
+      <div>
+        <button onclick="toggleRule('${r.pattern}')">вкл/выкл</button>
+        <button onclick="delRule('${r.pattern}')" style="background:#ff5c5c;margin-left:6px">×</button>
+      </div>
+    </div>`).join('') || 'Нет правил';
+}
+async function loadViol(){
+  const v = await fetch(API+'/api/violations').then(r=>r.json());
+  document.getElementById('violations').innerHTML = v.slice(0,30).map(x=>{
+    const d = new Date(x.timestamp*1000).toLocaleString('ru-RU');
+    return `${d} — @${x.username||x.user_id} → <b>${x.rule}</b> [${x.action}]`;
+  }).join('<br>') || 'Пока чисто';
+}
+async function addRule(){
+  const pattern = document.getElementById('newWord').value.trim();
+  if(!pattern) return;
+  const action = document.getElementById('newAction').value;
+  await fetch(API+'/api/rules/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pattern, action, type: pattern==='link'?'link':'word'})});
+  document.getElementById('newWord').value='';
+  loadRules();
+}
+async function delRule(p){ await fetch(API+'/api/rules/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pattern:p})}); loadRules();}
+async function toggleRule(p){ await fetch(API+'/api/rules/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pattern:p})}); loadRules();}
+
+loadStats(); loadRules(); loadViol();
+setInterval(()=>{loadStats(); loadViol();}, 15000);
+</script>
+</body></html>

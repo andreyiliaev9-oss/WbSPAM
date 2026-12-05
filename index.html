@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>PERSPECTIVA Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:sans-serif;background:#111;color:#eee;padding:20px}h1{color:#7cf}.card{background:#222;padding:15px;border-radius:12px;margin:10px 0}</style>
+</head>
+<body>
+<h1>PERSPECTIVA ANTI-SPAM</h1>
+<div class="card"><h3>Фильтры</h3><div id="rules"></div></div>
+<div class="card"><h3>Нарушения</h3><div id="viol"></div></div>
+<script>
+async function load(){
+  const r = await fetch('/api/rules').then(r=>r.json());
+  document.getElementById('rules').innerHTML = r.map(x=>`• ${x.pattern} → ${x.action}`).join('<br>')||'нет';
+  const v = await fetch('/api/violations').then(r=>r.json());
+  document.getElementById('viol').innerHTML = v.slice(0,20).map(x=>`${new Date(x.ts*1000).toLocaleString()} — @${x.username||x.user_id}: ${x.rule}`).join('<br>')||'нет';
+}
+load();
+Telegram.WebApp?.ready();
+</script>
+</body></html>
